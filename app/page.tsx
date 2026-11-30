@@ -90,7 +90,7 @@ function writeLocalBackup(userId: string | undefined, data: BackupData): void {
   }
 }
 
-export function TelaLoginSupabase({
+function TelaLoginSupabase({
   sessao,
   onLogin,
   onLogout,
@@ -140,7 +140,6 @@ export function TelaLoginSupabase({
         setModoCadastro(false);
       }
     } catch {
-      // Fallback local quando o serviço do Supabase não estiver acessível
       onLogin({
         access_token: 'local-session',
         user: {
@@ -283,13 +282,6 @@ export default function FinancasCasal() {
       ? sessao.access_token
       : SUPABASE_ANON_KEY;
 
-  const headers = {
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${tokenAtual}`,
-    'Content-Type': 'application/json',
-    Prefer: 'return=representation',
-  };
-
   const mostrarAviso = (tipo: 'ok' | 'erro', texto: string) => {
     setAviso({ tipo, texto });
     setTimeout(() => {
@@ -368,6 +360,12 @@ export default function FinancasCasal() {
   useEffect(() => {
     if (!sessao) return;
     const userId = sessao.user.id;
+    const reqHeaders = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${tokenAtual}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    };
 
     async function carregarDados() {
       setCarregando(true);
@@ -375,11 +373,11 @@ export default function FinancasCasal() {
 
       try {
         const [resRec, resFixas, resCartoes, resEmp, resParc] = await Promise.all([
-          fetch(`${SUPABASE_URL}/rest/v1/receitas?select=*`, { headers }),
-          fetch(`${SUPABASE_URL}/rest/v1/contas_fixas?select=*`, { headers }),
-          fetch(`${SUPABASE_URL}/rest/v1/cartoes?select=*`, { headers }),
-          fetch(`${SUPABASE_URL}/rest/v1/emprestimos?select=*`, { headers }),
-          fetch(`${SUPABASE_URL}/rest/v1/parcelamentos?select=*`, { headers }),
+          fetch(`${SUPABASE_URL}/rest/v1/receitas?select=*`, { headers: reqHeaders }),
+          fetch(`${SUPABASE_URL}/rest/v1/contas_fixas?select=*`, { headers: reqHeaders }),
+          fetch(`${SUPABASE_URL}/rest/v1/cartoes?select=*`, { headers: reqHeaders }),
+          fetch(`${SUPABASE_URL}/rest/v1/emprestimos?select=*`, { headers: reqHeaders }),
+          fetch(`${SUPABASE_URL}/rest/v1/parcelamentos?select=*`, { headers: reqHeaders }),
         ]);
 
         const nextRec = resRec.ok ? await resRec.json() : local.receitas;
@@ -409,7 +407,7 @@ export default function FinancasCasal() {
       }
     }
     carregarDados();
-  }, [sessao]);
+  }, [sessao, tokenAtual]);
 
   if (checandoSessao) {
     return (
@@ -422,6 +420,13 @@ export default function FinancasCasal() {
   if (!sessao) {
     return <TelaLoginSupabase sessao={sessao} onLogin={handleLogin} onLogout={handleLogout} />;
   }
+
+  const headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${tokenAtual}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
 
   async function criarRegistro(
     tabela: string,
